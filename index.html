@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Взаємодія із сервером — всі завдання в одному файлі</title>
+  <style>
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,'Helvetica Neue',Arial;margin:18px;color:#111}
+    h1{font-size:1.4rem}
+    .card{border:1px solid #ddd;padding:12px;border-radius:8px;margin-bottom:12px}
+    label{display:block;margin-top:8px}
+    input[type=text]{width:100%;padding:6px;margin-top:4px}
+    button{margin-top:8px;padding:8px 12px;border-radius:6px;border:1px solid #888;background:#f3f3f3;cursor:pointer}
+    ul{padding-left:20px}
+    img.flag{width:160px;border:1px solid #ccc;margin-top:8px}
+    .error{color:#a00;font-weight:600}
+    .hint{font-size:0.9rem;color:#666}
+  </style>
+</head>
+<body>
+  <h1>Взаємодія із сервером — всі завдання в одному коді</h1>
+
+  <div class="card" id="task1">
+    <h2>Завдання 1 — Пошук порад (XMLHttpRequest)</h2>
+    <label>Слово для пошуку порад
+      <input id="advice-keyword" type="text" placeholder="наприклад: life, success" />
+    </label>
+    <button id="advice-search-btn">Пошук поради</button>
+    <div id="advice-results"></div>
+    <div class="hint">Використовується API: https://api.adviceslip.com/advice/search/{word}</div>
+  </div>
+
+  <div class="card" id="task2">
+    <h2>Завдання 2 — Список порід собак (XMLHttpRequest)</h2>
+    <button id="load-breeds">Завантажити список порід</button>
+    <div id="breeds-container">
+      <ul id="breed-list"></ul>
+    </div>
+    <div class="hint">Використовується API: https://dog.ceo/api/breeds/list/all</div>
+  </div>
+
+  <div class="card" id="task3">
+    <h2>Завдання 3 — Випадкова цитата (fetch)</h2>
+    <label>API-ключ для api-ninjas (поставте свій ключ або залиште порожнім щоб побачити обробку помилки)
+      <input id="api-ninjas-key" type="text" placeholder="X-Api-Key" />
+    </label>
+    <button id="get-quote">Отримати випадкову цитату</button>
+    <div id="quote-container"></div>
+    <div class="hint">Використовується API: https://api.api-ninjas.com/v1/quotes</div>
+  </div>
+
+  <div class="card" id="task4">
+    <h2>Завдання 4 — Інформація про країну (fetch)</h2>
+    <label>Назва країни
+      <input id="country-name" type="text" placeholder="наприклад: Ukraine, Japan" />
+    </label>
+    <button id="search-country">Пошук країни</button>
+    <div id="country-info"></div>
+    <div class="hint">Використовується API: https://restcountries.com/v3.1/name/{name}</div>
+  </div>
+
+  <script>
+  
+    // 1
+    function fetchAdviceByKeyword(keyword) {
+      const output = document.getElementById('advice-results');
+      output.innerHTML = '';
+      if (!keyword || !keyword.trim()) {
+        output.innerHTML = '<div class="error">Введіть слово для пошуку.</div>';
+        return;
+      }
+
+      const url = 'https://api.adviceslip.com/advice/search/' + encodeURIComponent(keyword.trim());
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', url, true);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            
+            if (data && data.slips) {
+              const slips = data.slips;
+              const ul = document.createElement('ul');
+              slips.forEach(slip => {
+                const li = document.createElement('li');
+                li.textContent = slip.advice + (slip.id ? (' (id: ' + slip.id + ')') : '');
+                ul.appendChild(li);
+              });
+              output.appendChild(ul);
+            } else if (data && data.message && data.message.text) {
+              output.innerHTML = '<div>' + escapeHtml(data.message.text) + '</div>';
+            } else {
+              output.innerHTML = '<div>Поради не знайдено.</div>';
+            }
+          } catch (e) {
+            output.innerHTML = '<div class="error">Помилка розбору відповіді сервера.</div>';
+            console.error(e);
+          }
+        } else {
+          output.innerHTML = '<div class="error">Помилка запиту: ' + xhr.status + ' ' + xhr.statusText + '</div>';
+        }
+      };
+      xhr.onerror = function() {
+        output.innerHTML = '<div class="error">Не вдалося виконати запит (мережа або CORS).</div>';
+      };
+      xhr.send();
+    }
+
+    // 2
+    function fetchDogBreeds() {
+      const list = document.getElementById('breed-list');
+      list.innerHTML = '';
+
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', 'https://dog.ceo/api/breeds/list/all', true);
+      xhr.onreadystatechange = function() {
+        if (xhr.readyState !== 4) return;
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            const data = JSON.parse(xhr.responseText);
+            if (data && data.message) {
+              const breeds = data.message;
+              Object.keys(breeds).forEach(breed => {
+                const subs = breeds[breed];
+                if (subs && subs.length) {
+                  const li = document.createElement('li');
+                  li.textContent = breed + ': ' + subs.join(', ');
+                  list.appendChild(li);
+                } else {
+                  const li = document.createElement('li');
+                  li.textContent = breed;
+                  list.appendChild(li);
+                }
+              });
+            } else {
+              console.error('Невірна відповідь від dog.ceo', data);
+            }
+          } catch (e) {
+            console.error('Помилка розбору:', e);
+          }
+        } else {
+          console.error('Помилка завантаження порід собак:', xhr.status, xhr.statusText);
+        }
+      };
+      xhr.onerror = function() {
+        console.error('Network error while fetching dog breeds');
+      };
+      xhr.send();
+    }
+
+    // 3
+    async function fetchRandomQuote() {
+      const container = document.getElementById('quote-container');
+      container.innerHTML = '';
+      const key = document.getElementById('api-ninjas-key').value.trim();
+
+      const url = 'https://api.api-ninjas.com/v1/quotes?category='; 
+      try {
+        const headers = {};
+        if (key) headers['X-Api-Key'] = key;
+        const resp = await fetch(url, { headers });
+        if (!resp.ok) {
+          const text = await resp.text();
+          console.error('API error', resp.status, text);
+          container.innerHTML = '<div class="error">Помилка отримання цитати: ' + resp.status + '</div>';
+          return;
+        }
+        const data = await resp.json();
+        
+        if (Array.isArray(data) && data.length) {
+          const q = data[0];
+          container.innerHTML = '<blockquote>"' + escapeHtml(q.quote) + '"</blockquote>' +
+            '<div>— ' + escapeHtml(q.author || 'Невідомий') + '</div>';
+        } else {
+          container.innerHTML = '<div>Цитат не знайдено.</div>';
+        }
+      } catch (e) {
+        console.error(e);
+        container.innerHTML = '<div class="error">Помилка запиту або мережі при отриманні цитати.</div>';
+      }
+    }
+
+    // 4
+    async function fetchCountryByName(countryName) {
+      const out = document.getElementById('country-info');
+      out.innerHTML = '';
+      if (!countryName || !countryName.trim()) {
+        out.innerHTML = '<div class="error">Введіть назву країни.</div>';
+        return;
+      }
+      const url = 'https://restcountries.com/v3.1/name/' + encodeURIComponent(countryName.trim());
+      try {
+        const resp = await fetch(url);
+        if (!resp.ok) {
+          if (resp.status === 404) {
+            out.innerHTML = '<div>Країна не знайдена</div>';
+          } else {
+            out.innerHTML = '<div class="error">Помилка запиту: ' + resp.status + '</div>';
+          }
+          return;
+        }
+        const data = await resp.json();
+        
+        const country = data[0];
+        if (!country) {
+          out.innerHTML = '<div>Країна не знайдена</div>';
+          return;
+        }
+        const name = country.name && (country.name.common || country.name.official) || '—';
+        const capital = Array.isArray(country.capital) ? country.capital.join(', ') : (country.capital || '—');
+        const region = country.region || '—';
+        const population = country.population ? country.population.toLocaleString() : '—';
+        const flag = country.flags && (country.flags.png || country.flags.svg) || '';
+
+        out.innerHTML = '<div><strong>' + escapeHtml(String(name)) + '</strong></div>' +
+                        '<div>Столиця: ' + escapeHtml(String(capital)) + '</div>' +
+                        '<div>Регіон: ' + escapeHtml(String(region)) + '</div>' +
+                        '<div>Населення: ' + escapeHtml(String(population)) + '</div>';
+        if (flag) {
+          const img = document.createElement('img');
+          img.src = flag;
+          img.alt = 'Прапор ' + name;
+          img.className = 'flag';
+          out.appendChild(img);
+        }
+
+      } catch (e) {
+        console.error(e);
+        out.innerHTML = '<div class="error">Помилка під час звернення до сервісу країн.</div>';
+      }
+    }
+    
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+    
+    document.getElementById('advice-search-btn').addEventListener('click', function(){
+      const kw = document.getElementById('advice-keyword').value;
+      fetchAdviceByKeyword(kw);
+    });
+
+    document.getElementById('load-breeds').addEventListener('click', function(){
+      fetchDogBreeds();
+    });
+
+    document.getElementById('get-quote').addEventListener('click', function(){
+      fetchRandomQuote();
+    });
+
+    document.getElementById('search-country').addEventListener('click', function(){
+      const name = document.getElementById('country-name').value;
+      fetchCountryByName(name);
+    });
+
+  </script>
+</body>
+</html>
